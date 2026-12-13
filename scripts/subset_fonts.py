@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import shutil
+from importlib.metadata import version
 import subprocess
 import sys
 import unicodedata
@@ -131,23 +134,53 @@ def run_subset(job: FontJob, text_file: Path, dry_run: bool) -> None:
     print(f"{output.relative_to(ROOT)}  {subset / 1024:.1f} KB  ({savings:.1f}% smaller)")
 
 
+def digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--refresh", action="store_true")
     args = parser.parse_args()
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    text_file = OUTPUT_DIR / "_subset-text.txt"
+    cache = ROOT / ".cache" / "font-subsets"
+    text_file = cache / "characters.txt"
     subset_text = collect_subset_text()
     if not args.dry_run:
+        cache.mkdir(parents=True, exist_ok=True)
         text_file.write_text(subset_text, encoding="utf-8")
         print(f"Subset text: {len(subset_text)} unique characters")
 
-    for job in FONT_JOBS:
-        run_subset(job, text_file, args.dry_run)
+    if args.dry_run:
+        for job in FONT_JOBS:
+            run_subset(job, text_file, True)
+        return 0
 
-    if not args.dry_run:
-        text_file.unlink(missing_ok=True)
+    tools = (digest(Path(__file__)), version("fonttools"), version("brotli"), sys.version)
+    changed = False
+    for job in FONT_JOBS:
+        chars = LATIN_UNICODES if job.mode == "latin" else subset_text
+        key = hashlib.sha256(repr((tools, digest(SOURCE_DIR / job.source), chars)).encode()).hexdigest()
+        cached = cache / job.output
+        receipt = cached.with_suffix(".sha256")
+        output = OUTPUT_DIR / job.output
+        if cached.exists() and receipt.exists() and receipt.read_text() == key + digest(cached):
+            shutil.copyfile(cached, output)
+            print(f"Cache hit: {job.output}")
+        else:
+            run_subset(job, text_file, False)
+            shutil.copyfile(output, cached)
+            receipt.write_text(key + digest(cached))
+        built = ROOT / "dist" / output.relative_to(ROOT / "public")
+        changed |= not built.is_file() or digest(output) != digest(built)
+
+    if args.refresh and changed:
+        subprocess.run(["npm", "run", "build"], cwd=ROOT, check=True)
+    elif args.refresh:
+        print("Built fonts are byte-identical; skipping redundant build.")
     return 0
 
 

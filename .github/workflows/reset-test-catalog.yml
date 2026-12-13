@@ -38,6 +38,8 @@ concurrency:
 
 jobs:
   preview:
+    permissions:
+      contents: read
     if: inputs.mode == 'preview'
     runs-on: ubuntu-latest
     environment: cloudflare-pages
@@ -50,14 +52,14 @@ jobs:
       RESET_BACKUP_SHA256: ${{ inputs.backup_sha256 }}
       RESET_CONFIRMATION: ${{ inputs.confirmation }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: main
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           cache: npm
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version-file: .python-version
       - run: npm ci
@@ -111,7 +113,7 @@ jobs:
           grep -Eqi '^location: https://[^/]+\.cloudflareaccess\.com/cdn-cgi/access/login/' "$headers"
           grep -Eqi '^www-authenticate: Cloudflare-Access ' "$headers"
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: catalog-reset-${{ env.RESET_INVENTORY_SHA256 }}
           path: |
@@ -121,6 +123,7 @@ jobs:
           retention-days: 7
 
   approval:
+    permissions: {}
     if: inputs.mode == 'promote'
     runs-on: ubuntu-latest
     environment: ebook-production
@@ -141,14 +144,14 @@ jobs:
       RESET_BACKUP_SHA256: ${{ inputs.backup_sha256 }}
       RESET_CONFIRMATION: ${{ inputs.confirmation }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: main
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           cache: npm
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version-file: .python-version
       - run: npm ci
@@ -189,7 +192,7 @@ jobs:
             public/fonts/subset/ \
             docs/site-updates-archive.md
           git commit -m "content: reset pre-launch test catalog"
-          git pull --rebase origin main
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA" || { echo "::error::Source changed. Repeat preview."; exit 1; }
           git push origin main
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -245,7 +248,7 @@ jobs:
             echo "- Reader notifier state was not modified automatically. Archive and clear these test IDs before re-running notification acceptance tests."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: catalog-reset-result-${{ env.RESET_INVENTORY_SHA256 }}

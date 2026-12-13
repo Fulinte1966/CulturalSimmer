@@ -47,8 +47,18 @@ concurrency:
   group: publication-catalog-mutation
   cancel-in-progress: false
 
+env:
+  INPUT_INVENTORY_SHA256: ${{ inputs.inventory_sha256 }}
+  INPUT_OPERATION: ${{ inputs.operation }}
+  INPUT_BOOK_ID: ${{ inputs.book_id }}
+  INPUT_EDITION: ${{ inputs.edition }}
+  INPUT_REASON_SHA256: ${{ inputs.reason_sha256 }}
+  INPUT_CONFIRMATION: ${{ inputs.confirmation }}
+
 jobs:
   candidate:
+    permissions:
+      contents: read
     if: inputs.mode == 'preview'
     runs-on: ubuntu-latest
     environment: cloudflare-pages
@@ -56,16 +66,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      PUBLICATION_LEDGER_TOKEN: ${{ secrets.PUBLICATION_LEDGER_TOKEN || secrets.NOTIFIER_DISPATCH_TOKEN }}
+      PUBLICATION_LEDGER_TOKEN: ${{ secrets.PUBLICATION_LEDGER_TOKEN }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: main
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           cache: npm
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version-file: .python-version
       - run: npm ci
@@ -78,9 +88,9 @@ jobs:
             repos/Fulinte1966/CulturalSimmer-notifier/contents/state/publication-removals.json \
             --jq .content | base64 --decode > _publication-ledger.json
           jq -e \
-            --arg inventory "${{ inputs.inventory_sha256 }}" \
-            --arg operation "${{ inputs.operation }}" \
-            --arg book_id "${{ inputs.book_id }}" \
+            --arg inventory "${INPUT_INVENTORY_SHA256}" \
+            --arg operation "${INPUT_OPERATION}" \
+            --arg book_id "${INPUT_BOOK_ID}" \
             '.removals[] | select(
               .inventorySha256 == $inventory and
               .operation == $operation and
@@ -91,16 +101,16 @@ jobs:
       - name: Recreate and verify removal inventory
         run: |
           edition_args=()
-          if [[ -n "${{ inputs.edition }}" ]]; then
-            edition_args=(--edition "${{ inputs.edition }}")
+          if [[ -n "${INPUT_EDITION}" ]]; then
+            edition_args=(--edition "${INPUT_EDITION}")
           fi
           python scripts/publication_lifecycle.py plan \
-            --operation "${{ inputs.operation }}" \
-            --book-id "${{ inputs.book_id }}" \
+            --operation "${INPUT_OPERATION}" \
+            --book-id "${INPUT_BOOK_ID}" \
             "${edition_args[@]}" \
-            --reason-digest "${{ inputs.reason_sha256 }}" \
+            --reason-digest "${INPUT_REASON_SHA256}" \
             --output _removal-plan.json
-          test "$(jq -r .inventorySha256 _removal-plan.json)" = "${{ inputs.inventory_sha256 }}"
+          test "$(jq -r .inventorySha256 _removal-plan.json)" = "${INPUT_INVENTORY_SHA256}"
           python scripts/publication_lifecycle.py verify \
             --plan _removal-plan.json --remote
 
@@ -108,7 +118,7 @@ jobs:
         run: |
           python scripts/publication_lifecycle.py apply \
             --plan _removal-plan.json \
-            --confirmation "${{ inputs.confirmation }}" \
+            --confirmation "${INPUT_CONFIRMATION}" \
             --workspace _removal_workspace \
             --output _removal-result.json
           npm run verify
@@ -120,10 +130,10 @@ jobs:
             --project-name=fulinte \
             --branch=removal-preview \
             --commit-hash="$GITHUB_SHA" \
-            --commit-message="Removal candidate ${{ inputs.inventory_sha256 }}" \
+            --commit-message="Removal candidate ${INPUT_INVENTORY_SHA256}" \
             --commit-dirty=true
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: removal-candidate-${{ inputs.inventory_sha256 }}
           path: |
@@ -133,6 +143,7 @@ jobs:
           retention-days: 7
 
   approval:
+    permissions: {}
     if: inputs.mode == 'promote'
     runs-on: ubuntu-latest
     environment: ebook-production
@@ -148,16 +159,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      PUBLICATION_LEDGER_TOKEN: ${{ secrets.PUBLICATION_LEDGER_TOKEN || secrets.NOTIFIER_DISPATCH_TOKEN }}
+      PUBLICATION_LEDGER_TOKEN: ${{ secrets.PUBLICATION_LEDGER_TOKEN }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: main
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           cache: npm
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version-file: .python-version
       - run: npm ci
@@ -170,9 +181,9 @@ jobs:
             repos/Fulinte1966/CulturalSimmer-notifier/contents/state/publication-removals.json \
             --jq .content | base64 --decode > _publication-ledger.json
           jq -e \
-            --arg inventory "${{ inputs.inventory_sha256 }}" \
-            --arg operation "${{ inputs.operation }}" \
-            --arg book_id "${{ inputs.book_id }}" \
+            --arg inventory "${INPUT_INVENTORY_SHA256}" \
+            --arg operation "${INPUT_OPERATION}" \
+            --arg book_id "${INPUT_BOOK_ID}" \
             '.removals[] | select(
               .inventorySha256 == $inventory and
               .operation == $operation and
@@ -183,21 +194,21 @@ jobs:
       - name: Recreate approved transaction
         run: |
           edition_args=()
-          if [[ -n "${{ inputs.edition }}" ]]; then
-            edition_args=(--edition "${{ inputs.edition }}")
+          if [[ -n "${INPUT_EDITION}" ]]; then
+            edition_args=(--edition "${INPUT_EDITION}")
           fi
           python scripts/publication_lifecycle.py plan \
-            --operation "${{ inputs.operation }}" \
-            --book-id "${{ inputs.book_id }}" \
+            --operation "${INPUT_OPERATION}" \
+            --book-id "${INPUT_BOOK_ID}" \
             "${edition_args[@]}" \
-            --reason-digest "${{ inputs.reason_sha256 }}" \
+            --reason-digest "${INPUT_REASON_SHA256}" \
             --output _removal-plan.json
-          test "$(jq -r .inventorySha256 _removal-plan.json)" = "${{ inputs.inventory_sha256 }}"
+          test "$(jq -r .inventorySha256 _removal-plan.json)" = "${INPUT_INVENTORY_SHA256}"
           python scripts/publication_lifecycle.py verify \
             --plan _removal-plan.json --remote
           python scripts/publication_lifecycle.py apply \
             --plan _removal-plan.json \
-            --confirmation "${{ inputs.confirmation }}" \
+            --confirmation "${INPUT_CONFIRMATION}" \
             --workspace _removal_workspace \
             --output _removal-result.json
           npm run verify
@@ -209,11 +220,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/content/ src/data/ public/covers/ public/fonts/subset/ docs/site-updates-archive.md
           suffix=""
-          if [[ -n "${{ inputs.edition }}" ]]; then
-            suffix="_v${{ inputs.edition }}"
+          if [[ -n "${INPUT_EDITION}" ]]; then
+            suffix="_v${INPUT_EDITION}"
           fi
-          git commit -m "content: ${{ inputs.operation }} ${{ inputs.book_id }}$suffix"
-          git pull --rebase origin main
+          git commit -m "content: ${INPUT_OPERATION} ${INPUT_BOOK_ID}$suffix"
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA" || { echo "::error::Source changed. Repeat preview."; exit 1; }
           git push origin main
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -254,14 +265,15 @@ jobs:
           node scripts/cleanup-cloudflare-deployments.mjs
 
       - name: Record private ledger result
+        id: ledger
         run: |
           test -n "$PUBLICATION_LEDGER_TOKEN"
           payload="$(jq -n \
             --arg ref main \
-            --arg operation "${{ inputs.operation }}" \
-            --arg book_id "${{ inputs.book_id }}" \
-            --arg edition "${{ inputs.edition }}" \
-            --arg inventory "${{ inputs.inventory_sha256 }}" \
+            --arg operation "${INPUT_OPERATION}" \
+            --arg book_id "${INPUT_BOOK_ID}" \
+            --arg edition "${INPUT_EDITION}" \
+            --arg inventory "${INPUT_INVENTORY_SHA256}" \
             '{ref:$ref, inputs:{phase:"completed", operation:$operation, book_id:$book_id, inventory_sha256:$inventory}}')"
           curl --fail --silent --show-error \
             --request POST \
@@ -271,15 +283,31 @@ jobs:
             --data "$payload" \
             "https://api.github.com/repos/Fulinte1966/CulturalSimmer-notifier/actions/workflows/record-publication-removal.yml/dispatches"
 
+      - name: Confirm private ledger result
+        timeout-minutes: 6
+        run: |
+          for attempt in {1..30}; do
+            if GH_TOKEN="$PUBLICATION_LEDGER_TOKEN" gh api \
+              repos/Fulinte1966/CulturalSimmer-notifier/contents/state/publication-removals.json?ref=main \
+              --jq .content | base64 --decode | jq -e \
+              --arg hash "$INPUT_INVENTORY_SHA256" --arg id "$INPUT_BOOK_ID" --arg op "$INPUT_OPERATION" \
+              'any(.removals[]; .inventorySha256 == $hash and .bookId == $id and .operation == $op and .status == "completed")' >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Ledger completion unconfirmed. Check the private run before retrying."
+          exit 1
+
       - name: Record an incomplete removal
-        if: failure()
+        if: failure() && steps.ledger.outcome == 'skipped'
         run: |
           test -n "$PUBLICATION_LEDGER_TOKEN" || exit 0
           payload="$(jq -n \
             --arg ref main \
-            --arg operation "${{ inputs.operation }}" \
-            --arg book_id "${{ inputs.book_id }}" \
-            --arg inventory "${{ inputs.inventory_sha256 }}" \
+            --arg operation "${INPUT_OPERATION}" \
+            --arg book_id "${INPUT_BOOK_ID}" \
+            --arg inventory "${INPUT_INVENTORY_SHA256}" \
             '{ref:$ref, inputs:{phase:"failed", operation:$operation, book_id:$book_id, inventory_sha256:$inventory}}')"
           curl --fail --silent --show-error \
             --request POST \

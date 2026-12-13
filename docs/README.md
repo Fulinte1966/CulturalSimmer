@@ -22,7 +22,7 @@
 - [前端排版合同](frontend-layout.md)：七字宽书名、简讯分段符和响应式验收规则。
 - [勘误与网站问题流程](errata-workflow.md)：检查更新、Tally、GitHub Issues 与 Projects 的公开接口契约。
 - [本站消息维护规范](site-updates-workflow.md)：人工公告、自动消息、置顶、公开 feed 和归档。
-- [字体子集化](font-subsetting.md)：双遍构建和 WOFF2 生成。
+- [字体子集化](font-subsetting.md)：按需二次构建和 WOFF2 生成。
 - [Cloudflare Pages 主站](cloudflare-pages.md)：双站职责、缓存边界和凭据配置。
 - [静态资源规范](asset-conventions.md)：目录职责、文件命名和 URL 规则。
 

@@ -41,4 +41,4 @@ CSS 背景和 mask 必须验证 `/CulturalSimmer/` 基路径。公告 Markdown �
 - PDF 测试文件、系统缓存、`.DS_Store`；
 - 可由构建恢复的 `dist/`、`.astro/` 和 `cloudflare-dist/`。
 
-新增或移动资源后运行 `npm run verify`，并进行浏览器检查。该命令已包含字体双遍构建；只有排查字体生成器时才需要单独运行 `npm run fonts:refresh`。
+新增或移动资源后运行 `npm run verify`，并进行浏览器检查。该命令已包含字体按需二次构建；只有排查字体生成器时才需要单独运行 `npm run fonts:refresh`。

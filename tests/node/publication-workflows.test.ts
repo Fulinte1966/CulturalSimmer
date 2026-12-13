@@ -14,6 +14,27 @@ function workflow(name: string) {
   return { source, value: parseYaml(source) };
 }
 
+test("production mutations reject stale sources and never rebase", () => {
+  for (const name of ["ebook-candidate", "remove-publication", "reset-test-catalog", "sync-release-changelog"]) {
+    const { source, value } = workflow(name + ".yml");
+    assert.equal(value.concurrency.group, "publication-catalog-mutation");
+    assert.doesNotMatch(source, /git pull|git rebase|secrets.NOTIFIER_DISPATCH_TOKEN/);
+    assert.match(source, /git rev-parse HEAD\^.*GITHUB_SHA.*\n +git push origin main/);
+    for (const job of Object.values<any>(value.jobs)) {
+      for (const step of job.steps) {
+        if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/);
+        if (step.run) assert.doesNotMatch(step.run, /\$\{\{ inputs\./);
+      }
+    }
+  }
+});
+
+test("removal requires a matching completed ledger receipt", () => {
+  const { source } = workflow("remove-publication.yml");
+  assert.match(source, /Confirm private ledger result[\s\S]*?inventorySha256 == \$hash.*bookId == \$id.*operation == \$op.*status == "completed"/);
+  assert.match(source, /failure\(\) && steps.ledger.outcome == 'skipped'/);
+});
+
 test("candidate publication keeps preview and production approval boundaries", () => {
   const { source, value } = workflow("ebook-candidate.yml");
   assert.equal(value.jobs.preview.environment, "cloudflare-pages");
