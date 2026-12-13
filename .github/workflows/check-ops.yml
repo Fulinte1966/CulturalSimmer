@@ -1,0 +1,19 @@
+name: Check notifier workflow access
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify notifier workflow visibility without dispatch
+        env:
+          GH_TOKEN: ${{ secrets.NOTIFIER_DISPATCH_TOKEN }}
+        run: |
+          set -eo pipefail
+          test -n "$GH_TOKEN"
+          gh api repos/Fulinte1966/CulturalSimmer-notifier/actions/workflows/notify-ops.yml | jq -e '.state == "active"' >/dev/null

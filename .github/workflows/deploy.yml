@@ -10,8 +10,7 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
 
 concurrency:
   group: pages
@@ -32,6 +31,7 @@ jobs:
             echo "::warning::NOTIFIER_DISPATCH_TOKEN is not configured; deployment observability is unavailable."
             exit 1
           fi
+          trap 'echo "Ops dispatch failed. Check NOTIFIER_DISPATCH_TOKEN and notifier workflow access." >> "$GITHUB_STEP_SUMMARY"' ERR
           curl --fail --silent --show-error \
             --request POST \
             --header "Accept: application/vnd.github+json" \
@@ -43,22 +43,22 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: ".node-version"
           cache: npm
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version-file: ".python-version"
       - run: npm ci
       - run: pip install -r scripts/requirements.txt
       - run: npm run verify
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: dist
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: site-dist
           path: dist
@@ -75,13 +75,13 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: ".node-version"
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: site-dist
           path: site-dist
@@ -130,6 +130,10 @@ jobs:
           --commit-dirty=true
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -137,7 +141,7 @@ jobs:
     needs: build
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
   ops-finish:
     if: always() && github.event_name != 'schedule'
@@ -165,6 +169,7 @@ jobs:
           else
             payload='{"ref":"main","inputs":{"event_id":"site.deploy","phase":"firing","variant":"failed"}}'
           fi
+          trap 'echo "Ops dispatch failed. Check NOTIFIER_DISPATCH_TOKEN and notifier workflow access." >> "$GITHUB_STEP_SUMMARY"' ERR
           curl --fail --silent --show-error \
             --request POST \
             --header "Accept: application/vnd.github+json" \

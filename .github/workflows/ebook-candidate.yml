@@ -28,6 +28,10 @@ concurrency:
   group: publication-catalog-mutation
   cancel-in-progress: false
 
+env:
+  INPUT_DRAFT_TAG: ${{ inputs.draft_tag }}
+  INPUT_CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+
 jobs:
   preview:
     if: inputs.mode == 'preview'
@@ -37,17 +41,17 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      PUBLICATION_LEDGER_TOKEN: ${{ secrets.PUBLICATION_LEDGER_TOKEN || secrets.NOTIFIER_DISPATCH_TOKEN }}
+      PUBLICATION_LEDGER_TOKEN: ${{ secrets.PUBLICATION_LEDGER_TOKEN }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: main
           fetch-depth: 10
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           cache: npm
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version-file: .python-version
       - run: npm ci
@@ -65,12 +69,12 @@ jobs:
         id: intake
         run: |
           mkdir -p _candidate_workspace
-          gh release download "${{ inputs.draft_tag }}" --dir _candidate_workspace
-          release_id="$(gh release view "${{ inputs.draft_tag }}" --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId')"
+          gh release download "${INPUT_DRAFT_TAG}" --dir _candidate_workspace
+          release_id="$(gh release view "${INPUT_DRAFT_TAG}" --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId')"
           test -n "$release_id"
           echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
           echo "source_commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          allow_skip="$(gh release view "${{ inputs.draft_tag }}" --json body --jq '.body | contains("Allow-Edition-Skip: true")')"
+          allow_skip="$(gh release view "${INPUT_DRAFT_TAG}" --json body --jq '.body | contains("Allow-Edition-Skip: true")')"
           echo "allow_edition_skip=$allow_skip" >> "$GITHUB_OUTPUT"
 
       - name: Build candidate content
@@ -80,7 +84,7 @@ jobs:
           python scripts/ingest_pdf.py validate \
             --workspace _candidate_workspace \
             --release-id "${{ steps.intake.outputs.release_id }}" \
-            --release-tag "${{ inputs.draft_tag }}" \
+            --release-tag "${INPUT_DRAFT_TAG}" \
             --allow-draft \
             --source-commit "${{ steps.intake.outputs.source_commit }}" \
             --output _candidate.json
@@ -107,12 +111,12 @@ jobs:
           --project-name=fulinte
           --branch=ebook-preview
           --commit-hash="${{ steps.intake.outputs.source_commit }}"
-          --commit-message="Ebook candidate ${{ inputs.draft_tag }}"
+          --commit-message="Ebook candidate ${INPUT_DRAFT_TAG}"
           --commit-dirty=true
 
       - name: Attach immutable candidate lock
         run: >-
-          gh release upload "${{ inputs.draft_tag }}"
+          gh release upload "${INPUT_DRAFT_TAG}"
           _candidate_workspace/candidate-lock.json
           --clobber
 
@@ -121,7 +125,7 @@ jobs:
           {
             echo "## Ebook candidate"
             echo
-            echo "Draft: \`${{ inputs.draft_tag }}\`"
+            echo "Draft: \`${INPUT_DRAFT_TAG}\`"
             echo "Source commit: \`${{ steps.intake.outputs.source_commit }}\`"
             echo "PDF SHA-256: \`$(jq -r .pdfSha256 _candidate_workspace/candidate-lock.json)\`"
             echo
@@ -142,19 +146,19 @@ jobs:
     environment: cloudflare-pages
     env:
       GH_TOKEN: ${{ github.token }}
-      PUBLICATION_LEDGER_TOKEN: ${{ secrets.PUBLICATION_LEDGER_TOKEN || secrets.NOTIFIER_DISPATCH_TOKEN }}
+      PUBLICATION_LEDGER_TOKEN: ${{ secrets.PUBLICATION_LEDGER_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: main
           fetch-depth: 10
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           cache: npm
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version-file: .python-version
       - run: npm ci
@@ -171,17 +175,17 @@ jobs:
       - name: Download approved Draft intake
         id: intake
         run: |
-          test -n "${{ inputs.candidate_sha256 }}" || {
+          test -n "${INPUT_CANDIDATE_SHA256}" || {
             echo "::error::candidate_sha256 is required for promotion"
             exit 1
           }
           mkdir -p _candidate_workspace
-          gh release download "${{ inputs.draft_tag }}" --dir _candidate_workspace
-          release_id="$(gh release view "${{ inputs.draft_tag }}" --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId')"
+          gh release download "${INPUT_DRAFT_TAG}" --dir _candidate_workspace
+          release_id="$(gh release view "${INPUT_DRAFT_TAG}" --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId')"
           test -n "$release_id"
           echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
           echo "source_commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          allow_skip="$(gh release view "${{ inputs.draft_tag }}" --json body --jq '.body | contains("Allow-Edition-Skip: true")')"
+          allow_skip="$(gh release view "${INPUT_DRAFT_TAG}" --json body --jq '.body | contains("Allow-Edition-Skip: true")')"
           echo "allow_edition_skip=$allow_skip" >> "$GITHUB_OUTPUT"
 
       - name: Rebuild and verify approval lock
@@ -191,11 +195,11 @@ jobs:
           python scripts/ingest_pdf.py validate \
             --workspace _candidate_workspace \
             --release-id "${{ steps.intake.outputs.release_id }}" \
-            --release-tag "${{ inputs.draft_tag }}" \
+            --release-tag "${INPUT_DRAFT_TAG}" \
             --allow-draft \
             --source-commit "${{ steps.intake.outputs.source_commit }}" \
             --output _candidate.json
-          jq -e --arg expected "${{ inputs.candidate_sha256 }}" \
+          jq -e --arg expected "${INPUT_CANDIDATE_SHA256}" \
             '.pdfSha256 == $expected' _candidate_workspace/candidate-lock.json
           python scripts/candidate_lock.py verify \
             --metadata _candidate.json \
@@ -209,6 +213,9 @@ jobs:
             --workspace _candidate_workspace
           npm run updates:archive
           npm run verify
+
+      - name: Reject stale approval
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
 
       - name: Create canonical Release
         id: release
@@ -225,7 +232,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/content/books/ src/data/ public/covers/ public/fonts/subset/ docs/site-updates-archive.md
           git commit -m "$(python scripts/ingest_pdf.py commit-message --metadata _candidate.json)"
-          git pull --rebase origin main
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA" || { echo "::error::Source changed. Repeat preview."; exit 1; }
           git push origin main
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
@@ -243,7 +250,7 @@ jobs:
         run: |
           python scripts/ingest_pdf.py cleanup \
             --metadata _candidate.json \
-            --release-tag "${{ inputs.draft_tag }}" \
+            --release-tag "${INPUT_DRAFT_TAG}" \
             --push-success false
 
       - name: Wait for production deployment
@@ -279,5 +286,5 @@ jobs:
             --commit-dirty=true
           python scripts/ingest_pdf.py cleanup \
             --metadata _candidate.json \
-            --release-tag "${{ inputs.draft_tag }}" \
+            --release-tag "${INPUT_DRAFT_TAG}" \
             --push-success true
