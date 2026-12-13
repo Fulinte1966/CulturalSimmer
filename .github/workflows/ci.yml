@@ -26,3 +26,5 @@ jobs:
       - run: npm ci
       - run: pip install -r scripts/requirements.txt
       - run: npm run verify
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

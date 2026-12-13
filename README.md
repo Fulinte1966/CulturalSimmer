@@ -22,6 +22,10 @@
 
 主要技术：Astro、TypeScript、Pagefind、PyMuPDF、GitHub Actions、GitHub Pages、GitHub Releases 和 Cloudflare Pages。
 
+## 浏览器回归
+
+完成验证后运行 `npx playwright install chromium` 和 `npm run test:browser`。测试在本地检查三种视口、书目索引和 RSS，不请求第三方服务。
+
 ## 本地开发
 
 项目通过 `.node-version`、`.python-version` 和 `mise.toml` 固定运行环境。
@@ -33,7 +37,7 @@ mise run setup
 mise exec -- npm run dev
 ```
 
-提交前运行完整验证。该命令包含测试、数据校验、Astro 检查、两遍生产构建和字体子集刷新：
+提交前运行完整验证。该命令包含测试、数据校验、Astro 检查、生产构建（字体变化时再构建一次）和字体子集刷新：
 
 ```bash
 mise run check

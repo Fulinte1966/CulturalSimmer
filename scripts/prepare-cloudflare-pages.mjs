@@ -442,6 +442,8 @@ export async function prepareCloudflareSite({
     return {
       ...result,
       fileCount: validateCloudflarePagesOutput(destinationDirectory),
+      pdfBytes: releases.reduce((sum, item) => sum + item.bytes, 0),
+      largestPdf: releases.reduce((max, item) => Math.max(max, item.bytes), 0),
       hostedPdfCount: releases.length,
       rewrittenLinkCount,
     };
@@ -470,7 +472,10 @@ if (isMainModule) {
     repositoryDirectory,
     localPdfDirectory,
   });
-  console.log(
-    `Prepared ${result.fileCount} Cloudflare Pages file(s), hosted ${result.hostedPdfCount} latest PDF(s), and rewrote ${result.rewrittenLinkCount} download link(s).`,
-  );
+  const summary = `Pages: ${result.fileCount}/${CLOUDFLARE_PAGES_FILE_LIMIT} files; ${result.hostedPdfCount} PDFs, ${result.pdfBytes} bytes total, ${result.largestPdf} bytes largest.`;
+  console.log(summary);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+  if (result.fileCount >= 0.8 * CLOUDFLARE_PAGES_FILE_LIMIT || result.largestPdf >= 0.8 * CLOUDFLARE_PAGES_FILE_SIZE_LIMIT) {
+    console.warn("::warning::Pages capacity above 80%; review storage before the next release.");
+  }
 }

@@ -29,7 +29,9 @@ jobs:
           ref: main
 
       - name: Validate confirmation
-        run: test "${{ inputs.confirmation }}" = "DELETE STALE CLOUDFLARE DEPLOYMENTS"
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: test "$CONFIRMATION" = "DELETE STALE CLOUDFLARE DEPLOYMENTS"
 
       - name: Remove stale deployments
         run: node scripts/cleanup-cloudflare-deployments.mjs

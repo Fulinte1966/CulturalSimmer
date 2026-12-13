@@ -34,6 +34,8 @@ env:
 
 jobs:
   preview:
+    permissions:
+      contents: write
     if: inputs.mode == 'preview'
     runs-on: ubuntu-latest
     environment: cloudflare-pages
@@ -133,6 +135,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   approval:
+    permissions: {}
     if: inputs.mode == 'promote'
     runs-on: ubuntu-latest
     environment: ebook-production

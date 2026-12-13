@@ -57,6 +57,8 @@ env:
 
 jobs:
   candidate:
+    permissions:
+      contents: read
     if: inputs.mode == 'preview'
     runs-on: ubuntu-latest
     environment: cloudflare-pages
@@ -141,6 +143,7 @@ jobs:
           retention-days: 7
 
   approval:
+    permissions: {}
     if: inputs.mode == 'promote'
     runs-on: ubuntu-latest
     environment: ebook-production
